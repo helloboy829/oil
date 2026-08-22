@@ -35,7 +35,7 @@ public class StatisticsController {
     private final OrderItemMapper orderItemMapper;
     private final ProductMapper productMapper;
 
-    @Value("${jwt.secret:oil-system-secret-key-must-be-at-least-32-characters-long}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
     /**

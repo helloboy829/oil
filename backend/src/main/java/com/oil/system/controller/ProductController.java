@@ -6,7 +6,9 @@ import com.oil.system.annotation.OperationLog;
 import com.oil.system.dto.Result;
 import com.oil.system.entity.Product;
 import com.oil.system.service.ProductService;
+import com.oil.system.util.SensitiveDataUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,6 +19,9 @@ public class ProductController {
 
     private final ProductService productService;
 
+    @Value("${jwt.secret}")
+    private String jwtSecret;
+
     /**
      * 分页查询商品
      */
@@ -24,7 +29,8 @@ public class ProductController {
     public Result<Page<Product>> page(@RequestParam(defaultValue = "1") Integer current,
                                        @RequestParam(defaultValue = "10") Integer size,
                                        @RequestParam(required = false) String name,
-                                       @RequestParam(required = false) Long categoryId) {
+                                       @RequestParam(required = false) Long categoryId,
+                                       @RequestHeader(value = "Authorization", required = false) String authHeader) {
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
         if (name != null && !name.isEmpty()) {
             wrapper.like(Product::getName, name);
@@ -35,6 +41,12 @@ public class ProductController {
         // 按创建时间倒序排列，新增的商品显示在最前面
         wrapper.orderByDesc(Product::getCreateTime);
         Page<Product> page = productService.page(new Page<>(current, size), wrapper);
+
+        // 非管理员脱敏成本价
+        if (!SensitiveDataUtil.isAdmin(authHeader, jwtSecret)) {
+            SensitiveDataUtil.maskProducts(page.getRecords());
+        }
+
         return Result.success(page);
     }
 

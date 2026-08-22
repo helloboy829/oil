@@ -25,7 +25,7 @@ public class AuthController {
     @Autowired
     private SysUserMapper sysUserMapper;
 
-    @Value("${jwt.secret:oil-system-secret-key-must-be-at-least-32-characters-long}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
     @Value("${jwt.expiration:86400000}") // 24小时

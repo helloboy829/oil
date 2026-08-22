@@ -237,6 +237,19 @@
               <el-input-number v-model="row.quantity" :min="1" :step="1" style="width: 100%;" />
             </template>
           </el-table-column>
+          <el-table-column label="实际售价" width="150">
+            <template #default="{ row }">
+              <el-input-number
+                v-model="row.actualPrice"
+                :precision="2"
+                :min="0"
+                :step="0.1"
+                clearable
+                placeholder="留空用标准价"
+                style="width: 100%;"
+              />
+            </template>
+          </el-table-column>
           <el-table-column label="操作" width="100" align="center">
             <template #default="{ $index }">
               <el-button type="danger" size="small" @click="handleRemoveItem($index)" icon="Delete">
@@ -587,7 +600,8 @@ const handleEdit = async (row) => {
       createTime: formatDateTime(res.data.order.createTime),  // 回显创建时间（统一为 yyyy-MM-dd HH:mm:ss）
       items: res.data.items.map(item => ({
         productCode: item.productCode,
-        quantity: item.quantity
+        quantity: item.quantity,
+        actualPrice: item.actualPrice ?? null
       }))
     })
 
@@ -628,7 +642,8 @@ const handleBatchDelete = () => {
 const handleAddItem = () => {
   form.items.push({
     productCode: '',
-    quantity: 1
+    quantity: 1,
+    actualPrice: null
   })
 }
 
@@ -665,6 +680,10 @@ const handleSubmit = async () => {
     }
     if (!item.quantity || item.quantity <= 0) {
       ElMessage.warning(`第 ${i + 1} 行商品数量必须大于0`)
+      return
+    }
+    if (item.actualPrice !== null && item.actualPrice !== undefined && item.actualPrice < 0) {
+      ElMessage.warning(`第 ${i + 1} 行实际售价不能为负数`)
       return
     }
   }

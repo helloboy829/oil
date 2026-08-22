@@ -47,7 +47,7 @@ public class OperationLogAspect {
     private final OrdersMapper ordersMapper;
     private final MonthlyBillMapper monthlyBillMapper;
 
-    @Value("${jwt.secret:oil-system-secret-key-must-be-at-least-32-characters-long}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
     private static final int MAX_DATA_LENGTH = 4000;

@@ -8,8 +8,10 @@ import com.oil.system.dto.Result;
 import com.oil.system.entity.Orders;
 import com.oil.system.mapper.CustomerMapper;
 import com.oil.system.service.OrderService;
+import com.oil.system.util.SensitiveDataUtil;
 import com.oil.system.vo.OrderDetailVO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +26,9 @@ public class OrderController {
 
     private final OrderService orderService;
     private final CustomerMapper customerMapper;
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
 
     /**
      * 分页查询订单
@@ -91,8 +96,14 @@ public class OrderController {
      * 查询订单详情（包含订单明细）
      */
     @GetMapping("/{id}")
-    public Result<OrderDetailVO> getById(@PathVariable Long id) {
-        return Result.success(orderService.getOrderDetail(id));
+    public Result<OrderDetailVO> getById(@PathVariable Long id,
+                                         @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        OrderDetailVO vo = orderService.getOrderDetail(id);
+        // 非管理员脱敏成本价和利润
+        if (!SensitiveDataUtil.isAdmin(authHeader, jwtSecret)) {
+            SensitiveDataUtil.maskOrderDetail(vo);
+        }
+        return Result.success(vo);
     }
 
     /**

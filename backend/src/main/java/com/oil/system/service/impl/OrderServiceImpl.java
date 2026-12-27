@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.oil.system.dto.OrderDTO;
 import com.oil.system.dto.OrderItemDTO;
 import com.oil.system.entity.*;
+import com.oil.system.mapper.ProductMapper;
 import com.oil.system.mapper.OrdersMapper;
 import com.oil.system.service.*;
 import com.oil.system.vo.OrderDetailVO;
@@ -15,7 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +28,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
     private final ProductService productService;
     private final OrderItemService orderItemService;
     private final CustomerService customerService;
+    private final ProductMapper productMapper;
 
     @Override
     @Transactional
@@ -31,6 +36,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
         // 计算订单总金额
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (OrderItemDTO itemDTO : orderDTO.getItems()) {
+            validateQuantity(itemDTO);
             // 优先使用商品编码查询，如果没有编码则使用ID查询
             Product product = null;
             if (itemDTO.getProductCode() != null && !itemDTO.getProductCode().isEmpty()) {
@@ -118,8 +124,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
                 orderItemService.save(item);
 
                 // 扣减库存
-                product.setStock(product.getStock() - itemDTO.getQuantity());
-                productService.updateById(product);
+                decreaseStockOrThrow(product, itemDTO.getQuantity());
             }
         }
 
@@ -130,7 +135,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
     @Transactional
     public Orders updateOrder(Long orderId, OrderDTO orderDTO) {
         // 查询原订单
-        Orders oldOrder = getById(orderId);
+        Orders oldOrder = baseMapper.selectActiveByIdForUpdate(orderId);
         if (oldOrder == null) {
             throw new RuntimeException("订单不存在");
         }
@@ -142,10 +147,8 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
 
         // 恢复原订单商品的库存
         for (OrderItem oldItem : oldItems) {
-            Product product = productService.getById(oldItem.getProductId());
-            if (product != null) {
-                product.setStock(product.getStock() + oldItem.getQuantity());
-                productService.updateById(product);
+            if (oldItem.getProductId() != null && oldItem.getQuantity() != null && oldItem.getQuantity() > 0) {
+                productMapper.increaseStock(oldItem.getProductId(), oldItem.getQuantity());
             }
         }
 
@@ -157,6 +160,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
         // 计算新订单总金额
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (OrderItemDTO itemDTO : orderDTO.getItems()) {
+            validateQuantity(itemDTO);
             Product product = null;
             if (itemDTO.getProductCode() != null && !itemDTO.getProductCode().isEmpty()) {
                 product = productService.lambdaQuery()
@@ -236,8 +240,7 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
                 orderItemService.save(item);
 
                 // 扣减库存
-                product.setStock(product.getStock() - itemDTO.getQuantity());
-                productService.updateById(product);
+                decreaseStockOrThrow(product, itemDTO.getQuantity());
             }
         }
 
@@ -268,6 +271,57 @@ public class OrderServiceImpl extends ServiceImpl<OrdersMapper, Orders> implemen
         detailVO.setItems(items);
 
         return detailVO;
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteOrder(Long orderId) {
+        if (orderId == null || !super.removeById(orderId)) {
+            return false;
+        }
+        restoreStockForOrder(orderId);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteOrders(Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return false;
+        }
+
+        Set<Long> uniqueIds = new HashSet<>(orderIds);
+        boolean removedAny = false;
+        for (Long orderId : uniqueIds) {
+            if (orderId != null && super.removeById(orderId)) {
+                restoreStockForOrder(orderId);
+                removedAny = true;
+            }
+        }
+        return removedAny;
+    }
+
+    private void restoreStockForOrder(Long orderId) {
+        List<OrderItem> items = orderItemService.lambdaQuery()
+                .eq(OrderItem::getOrderId, orderId)
+                .list();
+        for (OrderItem item : items) {
+            if (item.getProductId() != null && item.getQuantity() != null && item.getQuantity() > 0) {
+                productMapper.increaseStock(item.getProductId(), item.getQuantity());
+            }
+        }
+    }
+
+    private void validateQuantity(OrderItemDTO itemDTO) {
+        if (itemDTO == null || itemDTO.getQuantity() == null || itemDTO.getQuantity() <= 0) {
+            throw new RuntimeException("商品数量必须大于0");
+        }
+    }
+
+    private void decreaseStockOrThrow(Product product, Integer quantity) {
+        if (productMapper.decreaseStockIfAvailable(product.getId(), quantity) != 1) {
+            throw new RuntimeException("商品库存不足或库存已变化，请刷新后重试: " + product.getName());
+        }
     }
 
     private String generateOrderNo() {

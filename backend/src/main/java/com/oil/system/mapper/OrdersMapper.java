@@ -12,6 +12,9 @@ import java.util.List;
 @Mapper
 public interface OrdersMapper extends BaseMapper<Orders> {
 
+    @Select("SELECT * FROM orders WHERE id = #{orderId} AND deleted = 0 FOR UPDATE")
+    Orders selectActiveByIdForUpdate(@Param("orderId") Long orderId);
+
     @Select("<script>" +
             "SELECT DATE_FORMAT(o.create_time, #{fmt}) AS date, SUM(o.total_amount) AS amount " +
             "FROM orders o " +

@@ -44,7 +44,7 @@ public class ProductCategoryController {
         wrapper.orderByAsc(ProductCategory::getSort);
         List<ProductCategory> categories = categoryService.list(wrapper);
 
-        // 统计每个类别下的商品库存总量
+        // 统计每个类别下的商品种类数和库存总量
         List<CategoryWithCountDTO> allCategories = categories.stream().map(category -> {
             // 查询该类别下所有商品
             LambdaQueryWrapper<Product> productWrapper = new LambdaQueryWrapper<>();
@@ -52,7 +52,7 @@ public class ProductCategoryController {
                          .eq(Product::getDeleted, 0);
             List<Product> products = productService.list(productWrapper);
 
-            // 计算库存总和
+            // 计算库存总和；商品数量和库存件数是不同指标
             long totalStock = products.stream()
                     .mapToInt(p -> p.getStock() != null ? p.getStock() : 0)
                     .sum();
@@ -63,6 +63,7 @@ public class ProductCategoryController {
                     category.getName(),
                     category.getSort(),
                     category.getParentId(),
+                    (long) products.size(),
                     totalStock
             );
         }).collect(Collectors.toList());

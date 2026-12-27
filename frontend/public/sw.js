@@ -1,5 +1,6 @@
 // Service Worker - 缓存策略
-const CACHE_NAME = 'oil-system-v1';
+// Increment the cache name to discard stale API responses saved by older workers.
+const CACHE_NAME = 'oil-system-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -47,6 +48,14 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   // 只缓存 GET 请求
   if (event.request.method !== 'GET') {
+    return;
+  }
+
+  // API responses contain live inventory and account data. Never serve them
+  // from Cache Storage: a cached product lookup can make order entry enforce
+  // an outdated stock count after inventory has changed.
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/api/')) {
     return;
   }
 

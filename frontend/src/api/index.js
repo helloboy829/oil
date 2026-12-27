@@ -7,7 +7,8 @@ export const statisticsApi = {
   },
   // 获取利润统计（需要管理员权限）
   getProfit(params) {
-    return request.get('/statistics/profit', { params })
+    // 权限失效由统计页统一提示，其余请求失败仍由调用方显示错误。
+    return request.get('/statistics/profit', { params, suppressErrorToast: true })
   },
   // 获取库存统计
   getStock() {

@@ -198,6 +198,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, reactive } from 'vue'
 import * as echarts from 'echarts'
+import { ElMessage } from 'element-plus'
 import { statisticsApi, customerApi, productApi } from '@/api/index.js'
 import { useAuthStore } from '@/stores/auth'
 
@@ -334,7 +335,7 @@ async function loadData() {
     renderCharts()
     // 管理员同时加载利润数据
     if (authStore.isAdmin) {
-      loadProfitStatistics()
+      await loadProfitStatistics()
     }
   } finally {
     loading.value = false
@@ -343,9 +344,6 @@ async function loadData() {
 
 function onTypeChange() {
   loadData()
-  if (authStore.isAdmin) {
-    loadProfitStatistics()
-  }
 }
 
 // ---------- 加载利润统计（仅管理员） ----------
@@ -388,7 +386,17 @@ async function loadProfitStatistics() {
     await nextTick()
     renderProfitChart()
   } catch (error) {
+    if (error.message === '无权限访问') {
+      const wasAdmin = authStore.isAdmin
+      authStore.logout()
+      if (wasAdmin) {
+        ElMessage.info('管理员登录已过期，请重新登录')
+      }
+      return
+    }
+
     console.error('加载利润数据失败:', error)
+    ElMessage.error(error.message || '加载利润数据失败')
   }
 }
 
@@ -668,9 +676,6 @@ function handleResize() {
 onMounted(() => {
   loadData()
   loadStockStatistics()
-  if (authStore.isAdmin) {
-    loadProfitStatistics()
-  }
   window.addEventListener('resize', handleResize)
 })
 

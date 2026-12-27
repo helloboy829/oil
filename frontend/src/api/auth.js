@@ -13,6 +13,10 @@ export const authApi = {
 
   // 验证 Token
   verify() {
-    return request.get('/auth/verify')
+    // 启动恢复登录时快速确认保存的 token；网络暂时不可用不应清除登录状态。
+    return request.get('/auth/verify', {
+      timeout: 3000,
+      suppressErrorToast: true
+    })
   }
 }

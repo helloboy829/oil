@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { authApi } from '@/api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   // 是否为管理员模式
@@ -27,13 +28,23 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('admin_token')
   }
 
-  // 初始化：检查是否有保存的 token
-  function initAuth() {
+  // 初始化：验证保存的 token 后再恢复管理员状态
+  async function initAuth() {
     const savedToken = localStorage.getItem('admin_token')
-    if (savedToken) {
-      token.value = savedToken
+    if (!savedToken) return
+
+    token.value = savedToken
+    try {
+      const res = await authApi.verify()
+      if (res.data === true) {
+        isAdmin.value = true
+      } else {
+        logout()
+      }
+    } catch {
+      // 验证服务暂时不可达时保留现有会话；3 秒超时后应用仍会正常启动。
       isAdmin.value = true
-      // 可以在这里验证 token 是否有效
+      console.warn('暂时无法验证已保存的管理员登录状态，保留当前会话')
     }
   }
 

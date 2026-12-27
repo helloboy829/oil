@@ -112,7 +112,7 @@ public class OrderController {
     @DeleteMapping("/{id}")
     @OperationLog(module = "订单管理", action = "删除", targetEntity = Orders.class)
     public Result<Void> delete(@PathVariable Long id) {
-        orderService.removeById(id);
+        orderService.deleteOrder(id);
         return Result.success();
     }
 
@@ -122,7 +122,7 @@ public class OrderController {
     @DeleteMapping("/batch")
     @OperationLog(module = "订单管理", action = "批量删除", targetEntity = Orders.class)
     public Result<Void> deleteBatch(@RequestBody List<Long> ids) {
-        orderService.removeByIds(ids);
+        orderService.deleteOrders(ids);
         return Result.success();
     }
 }

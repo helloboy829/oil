@@ -18,16 +18,18 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 app.use(pinia)
-app.use(router)
 app.use(ElementPlus, {
   locale: zhCn,
 })
 
-// 初始化权限状态
+// 验证已保存的 token 后再挂载页面，避免过期 token 触发利润统计错误提示。
 const authStore = useAuthStore()
-authStore.initAuth()
-
-app.mount('#app')
+async function startApp() {
+  await authStore.initAuth()
+  app.use(router)
+  app.mount('#app')
+}
+startApp()
 
 // 注册 Service Worker (PWA 支持)
 if ('serviceWorker' in navigator) {

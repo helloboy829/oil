@@ -27,7 +27,7 @@
         </el-table-column>
         <el-table-column label="库存总量" width="120" align="center">
           <template #default="{ row }">
-            <el-tag type="success" size="small">{{ row.productCount }} 件</el-tag>
+            <el-tag type="success" size="small">{{ row.totalStock ?? 0 }} 件</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="sort" label="排序" width="100" align="center" />
@@ -206,7 +206,7 @@ const handleDelete = async (row) => {
   // 检查是否有关联商品
   if (row.productCount > 0) {
     ElMessageBox.confirm(
-      `该分类下有 ${row.productCount} 件商品库存，删除后这些商品将变为"未分类"，确定删除吗？`,
+      `该分类下有 ${row.productCount} 种商品（库存共 ${row.totalStock ?? 0} 件），删除后这些商品将变为"未分类"，确定删除吗？`,
       '警告',
       {
         confirmButtonText: '确定删除',

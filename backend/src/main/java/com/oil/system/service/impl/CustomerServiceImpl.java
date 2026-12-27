@@ -1,6 +1,5 @@
 package com.oil.system.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.oil.system.entity.Customer;
 import com.oil.system.entity.Orders;
@@ -11,6 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> implements CustomerService {
@@ -23,7 +25,14 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     @Transactional
     public void deleteById(Long id, boolean force) {
         if (force) {
-            orderService.remove(new LambdaQueryWrapper<Orders>().eq(Orders::getCustomerId, id));
+            List<Long> orderIds = orderService.lambdaQuery()
+                    .select(Orders::getId)
+                    .eq(Orders::getCustomerId, id)
+                    .list()
+                    .stream()
+                    .map(Orders::getId)
+                    .collect(Collectors.toList());
+            orderService.deleteOrders(orderIds);
         }
         removeById(id);
     }

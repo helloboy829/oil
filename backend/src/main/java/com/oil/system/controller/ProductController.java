@@ -54,10 +54,14 @@ public class ProductController {
      * 根据编码查询商品
      */
     @GetMapping("/code/{code}")
-    public Result<Product> getByCode(@PathVariable String code) {
+    public Result<Product> getByCode(@PathVariable String code,
+                                     @RequestHeader(value = "Authorization", required = false) String authHeader) {
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Product::getCode, code);
         Product product = productService.getOne(wrapper);
+        if (!SensitiveDataUtil.isAdmin(authHeader, jwtSecret)) {
+            SensitiveDataUtil.maskProduct(product);
+        }
         return Result.success(product);
     }
 
